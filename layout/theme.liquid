@@ -1022,7 +1022,27 @@
     {% sections 'header-group' %}
 
     <main id="MainContent" class="content-for-layout focus-none" role="main" tabindex="-1">
-      {{ content_for_layout }}
+      {%- capture main_content_html -%}
+        {{ content_for_layout }}
+      {%- endcapture -%}
+      {%- unless main_content_html contains '<h1' or main_content_html contains '<H1' or request.page_type == 'index' -%}
+        {%- liquid
+          assign fallback_h1 = page_title | default: shop.name
+          if request.page_type == 'collection' and collection != blank and collection.title != blank
+            assign fallback_h1 = collection.title
+          elsif request.page_type == 'page' and page != blank and page.title != blank
+            assign fallback_h1 = page.title
+          elsif request.page_type == 'product' and product != blank and product.title != blank
+            assign fallback_h1 = product.title
+          elsif request.page_type == 'blog' and blog != blank and blog.title != blank
+            assign fallback_h1 = blog.title
+          elsif request.page_type == 'article' and article != blank and article.title != blank
+            assign fallback_h1 = article.title
+          endif
+        -%}
+        <h1 class="visually-hidden">{{ fallback_h1 | escape }}</h1>
+      {%- endunless -%}
+      {{ main_content_html }}
     </main>
 
     {% sections 'footer-group' %}

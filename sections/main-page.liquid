@@ -6,10 +6,18 @@
     padding-bottom: {{ section.settings.padding_bottom | times: 0.75 | round: 0 }}px;
   }
 
+  .section-{{ section.id }}-padding .main-page-rte--promoted-h3 h2 {
+    font-size: 1.7rem;
+  }
+
   @media screen and (min-width: 750px) {
     .section-{{ section.id }}-padding {
       padding-top: {{ section.settings.padding_top }}px;
       padding-bottom: {{ section.settings.padding_bottom }}px;
+    }
+
+    .section-{{ section.id }}-padding .main-page-rte--promoted-h3 h2 {
+      font-size: 1.8rem;
     }
   }
 {%- endstyle -%}
@@ -21,6 +29,19 @@
     {% assign is_b2b_page = true %}
   {% endif %}
 
+  {%- assign page_content_html = page.content -%}
+  {%- assign page_content_has_h2 = false -%}
+  {%- if page_content_html contains '<h2' or page_content_html contains '<H2' -%}
+    {%- assign page_content_has_h2 = true -%}
+  {%- endif -%}
+  {%- assign page_content_promoted_h3 = false -%}
+  {%- unless page_content_has_h2 -%}
+    {%- if page_content_html contains '<h3' -%}
+      {%- assign page_content_html = page_content_html | replace: '<h3', '<h2' | replace: '</h3>', '</h2>' -%}
+      {%- assign page_content_promoted_h3 = true -%}
+    {%- endif -%}
+  {%- endunless -%}
+
   {% if is_b2b_page %}
 
     {% if customer and customer.tags contains 'B2B' %}
@@ -29,14 +50,14 @@
         {{ page.title | escape }}
       </h1>
 
-      <div class="rte{% if settings.animations_reveal_on_scroll %} scroll-trigger animate--slide-in{% endif %}">
-        {{ page.content }}
+      <div class="rte{% if page_content_promoted_h3 %} main-page-rte--promoted-h3{% endif %}{% if settings.animations_reveal_on_scroll %} scroll-trigger animate--slide-in{% endif %}">
+        {{ page_content_html }}
       </div>
 
     {% else %}
 
       <div style="text-align:center; padding: 60px;">
-        <h2>Wholesale Access, Built for Our Partners</h2>
+        <h1 class="h2">Wholesale Access, Built for Our Partners</h1>
         <p>
           This space is reserved for approved B2B customers.<br><br>
           Please login to access or apply for a 
@@ -53,14 +74,13 @@
       {{ page.title | escape }}
     </h1>
 
-    <div class="rte{% if settings.animations_reveal_on_scroll %} scroll-trigger animate--slide-in{% endif %}">
-      {{ page.content }}
+    <div class="rte{% if page_content_promoted_h3 %} main-page-rte--promoted-h3{% endif %}{% if settings.animations_reveal_on_scroll %} scroll-trigger animate--slide-in{% endif %}">
+      {{ page_content_html }}
     </div>
 
   {% endif %}
 
 </div>
-  </div>
 
 {% schema %}
 {

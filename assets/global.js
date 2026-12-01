@@ -1397,3 +1397,184 @@ if (document.readyState === 'loading') {
 } else {
   window.rsSyncStickyHeaderBars();
 }
+
+(() => {
+  const HEADING_QUERY = '.rebuy-widget h4.primary-title, .rebuy-widget h5.rebuy-product-title';
+  const TITLE_QUERY = '[title]:not(iframe):not(frame):not(abbr):not(link):not(style)';
+  const TYPOGRAPHY_PROPS = ['fontSize', 'fontWeight', 'lineHeight', 'margin', 'color'];
+
+  const copyAttributes = (source, target) => {
+    Array.from(source.attributes).forEach((attr) => {
+      if (attr.name !== 'data-rs-heading-normalized') {
+        target.setAttribute(attr.name, attr.value);
+      }
+    });
+  };
+
+  const copyTypographyStyles = (source, target) => {
+    const computed = window.getComputedStyle(source);
+
+    TYPOGRAPHY_PROPS.forEach((prop) => {
+      if (!target.style[prop] && computed[prop]) {
+        target.style[prop] = computed[prop];
+      }
+    });
+  };
+
+  const replaceElementTag = (source, newTag, copyTypography) => {
+    const replacement = document.createElement(newTag);
+    copyAttributes(source, replacement);
+
+    if (copyTypography) {
+      copyTypographyStyles(source, replacement);
+    }
+
+    while (source.firstChild) {
+      replacement.appendChild(source.firstChild);
+    }
+
+    replacement.dataset.rsHeadingNormalized = '1';
+    source.replaceWith(replacement);
+
+    return replacement;
+  };
+
+  const bindRebuyTitleClick = (titleEl) => {
+    if (titleEl.querySelector('a') || titleEl.dataset.rsClickBound === '1') {
+      return;
+    }
+
+    const block = titleEl.closest('.rebuy-product-block');
+    if (!block) {
+      return;
+    }
+
+    const productLink = block.querySelector('a[href*="/products/"]');
+    if (!productLink) {
+      return;
+    }
+
+    titleEl.dataset.rsClickBound = '1';
+    titleEl.setAttribute('role', 'link');
+    titleEl.tabIndex = 0;
+
+    if (!titleEl.style.cursor) {
+      titleEl.style.cursor = 'pointer';
+    }
+
+    titleEl.addEventListener('click', (event) => {
+      if (event.target && event.target.closest('a')) {
+        return;
+      }
+
+      productLink.click();
+    });
+
+    titleEl.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') {
+        return;
+      }
+
+      event.preventDefault();
+      productLink.click();
+    });
+  };
+
+  window.rsNormalizeRebuyHeadings = () => {
+    document.querySelectorAll('.rebuy-widget h4.primary-title').forEach((el) => {
+      if (el.dataset.rsHeadingNormalized === '1') {
+        return;
+      }
+
+      replaceElementTag(el, 'h2', true);
+    });
+
+    document.querySelectorAll('.rebuy-widget h5.rebuy-product-title').forEach((el) => {
+      if (el.dataset.rsHeadingNormalized === '1') {
+        return;
+      }
+
+      const replacement = replaceElementTag(el, 'div', true);
+      bindRebuyTitleClick(replacement);
+    });
+  };
+
+  const stripRedundantTitles = () => {
+    if (!document.body) {
+      return;
+    }
+
+    document.body.querySelectorAll(TITLE_QUERY).forEach((el) => {
+      const titleValue = (el.getAttribute('title') || '').trim();
+      el.removeAttribute('title');
+
+      if (!titleValue || el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) {
+        return;
+      }
+
+      if (el.tagName === 'IMG') {
+        if (!(el.getAttribute('alt') || '').trim()) {
+          el.setAttribute('alt', titleValue);
+        }
+
+        return;
+      }
+
+      if (!(el.textContent || '').trim() && !el.querySelector('img[alt]:not([alt=""])')) {
+        el.setAttribute('aria-label', titleValue);
+      }
+    });
+  };
+
+  window.rsNormalizeAccessibility = () => {
+    window.rsNormalizeRebuyHeadings();
+    stripRedundantTitles();
+  };
+
+  let scheduled = false;
+
+  const scheduleNormalize = () => {
+    if (scheduled) {
+      return;
+    }
+
+    scheduled = true;
+
+    window.requestAnimationFrame(() => {
+      scheduled = false;
+      window.rsNormalizeAccessibility();
+    });
+  };
+
+  const startObserver = () => {
+    window.rsNormalizeAccessibility();
+
+    if (!document.body || typeof MutationObserver !== 'function') {
+      return;
+    }
+
+    const observer = new MutationObserver(() => {
+      const hasPendingHeadings = Boolean(document.querySelector(HEADING_QUERY));
+      const hasPendingTitles = Boolean(document.body && document.body.querySelector(TITLE_QUERY));
+
+      if (hasPendingHeadings || hasPendingTitles) {
+        scheduleNormalize();
+      }
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startObserver);
+  } else {
+    startObserver();
+  }
+
+  document.addEventListener('rebuy:ready', scheduleNormalize);
+  document.addEventListener('rebuy:widget.ready', scheduleNormalize);
+  document.addEventListener('rebuy:smartcart.ready', scheduleNormalize);
+})();
